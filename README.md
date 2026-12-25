@@ -1,6 +1,6 @@
 # TextStat
 
-A lightweight command-line tool for text analysis, written in Rust. Analyze one line of text or a UTF-8 file, then view the report in your terminal or save it to a new file.
+A lightweight command-line tool for text analysis, written in Rust. Analyze a single line or a UTF-8 text file to see word counts, the longest word, and the five most frequent words. In file mode, you can also save the report.
 
 I'm building TextStat to learn Rust. The project is under development.
 
@@ -12,23 +12,24 @@ With Rust and Cargo installed, run this command from the folder containing `Carg
 cargo run -- -t
 ```
 
-Type `Привіт, Rust! Привіт!` and press Enter. The report includes the cleaned word list, summary statistics, and a frequency table.
+Type `zoo Rust cat dog ZOO ant bee fox RUST owl` and press Enter. After the input and the cleaned word list, you’ll see these statistics.
 
 ```text
-Words: ["Привіт", "Rust", "Привіт"]
-
 [Statistics]
- Total words    : 3
- Unique words   : 2
- Characters     : 19 (excluding whitespace)
- Longest word   : Привіт
+ Total words    : 10
+ Unique words   : 8
+ Characters     : 32 (excluding whitespace)
+ Longest word   : Rust
 
-[Word Frequency]
- привіт         : 2
- rust           : 1
+[Top 5 Words]
+ 1. rust           : 2
+ 2. zoo            : 2
+ 3. ant            : 1
+ 4. bee            : 1
+ 5. cat            : 1
 ```
 
-The order of the frequency rows may vary.
+TextStat ranks words by frequency, highest first. Ties are sorted lexicographically by lowercase spelling, so `rust` comes before `zoo` even though `zoo` appears first in the input. If there are fewer than five distinct words, the report lists them all.
 
 ## Usage
 
@@ -42,7 +43,7 @@ The order of the frequency rows may vary.
 The long forms are `--text`, `--file`, and `--help`. Use lowercase `.txt` extensions for both files. Choose a new output filename each time. Put paths with spaces in quotes.
 
 ```sh
-cargo run -- --file "my exemple.txt" "my report.txt"
+cargo run -- --file "my notes.txt" "my report.txt"
 ```
 
 ## How counting works
@@ -59,5 +60,11 @@ To run `textstat` from any directory, install it from the project root and make 
 ```sh
 cargo install --path .
 textstat --help
-textstat -f example.txt report.txt
+textstat -f book.txt report.txt
+```
+
+To update the installed command after changing the code, run this from the project root.
+
+```sh
+cargo install --path . --force
 ```
