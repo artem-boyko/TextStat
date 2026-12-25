@@ -78,12 +78,12 @@ fn main() {
                 r#"
                 {LOGO}
 Usage:
-    textstat (-t | --text)
+    textstat (-t | --text) [<output.txt>]
     textstat (-f | --file) <input.txt> [<output.txt>]
     textstat (-h | --help)
 
 Options:
-    -t, --text    Read one line from standard input and print the report.
+    -t, --text    Analyze one line of text from standard input.
     -f, --file    Analyze a UTF-8 text file.
     -h, --help    Show this help message and exit.
 
@@ -94,9 +94,10 @@ Files:
 
 Examples:
     textstat -t
-    textstat -f book.txt
-    textstat -f book.txt report.txt
-    textstat --file "my notes.txt" "my report.txt"   
+    textstat -t report.txt
+    textstat -f example.txt
+    textstat -f example.txt report.txt
+    textstat --file "my example.txt" "my report.txt"   
             "#
             )
         } else if flag == "-t" || flag == "--text" {
@@ -104,7 +105,16 @@ Examples:
 
             io::stdin().read_line(&mut input).expect("Error");
             let report = text_analyze(input.trim().replace(['’', 'ʼ'], "'"));
-            println!("\n{}", report);
+
+            if cmd.len() == 3 {
+                if !cmd[2].ends_with(".txt") {
+                    eprintln!("The file must have the extension .txt");
+                    std::process::exit(1);
+                }
+                save_report(report, &cmd[2]);
+            } else {
+                println!("\n{}", report);
+            }
         } else if flag == "-f" || flag == "--file" {
             if cmd.len() < 3 {
                 eprintln!("Wrong arguments");
@@ -118,7 +128,11 @@ Examples:
 
             let report = file_analyze(&cmd[2]);
 
-            if cmd.len() == 4 && cmd[3].ends_with(".txt") {
+            if cmd.len() == 4 {
+                if !cmd[3].ends_with(".txt") {
+                    eprintln!("The file must have the extension .txt");
+                    std::process::exit(1);
+                }
                 save_report(report, &cmd[3]);
             } else {
                 println!("{}", report);
@@ -129,7 +143,7 @@ Examples:
     } else {
         println!(
             "Usage:
-    textstat (-t | --text)
+    textstat (-t | --text) [<output.txt>]
     textstat (-f | --file) <input.txt> [<output.txt>]
     textstat (-h | --help)
 
