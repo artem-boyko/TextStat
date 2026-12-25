@@ -1,6 +1,6 @@
 # TextStat
 
-A lightweight command-line tool for text analysis, written in Rust. Analyze a single line or a UTF-8 text file to see word counts, the longest word, and the five most frequent words. In file mode, you can also save the report.
+TextStat is a small Rust CLI that analyzes a single line of text or a UTF-8 file. Both modes can print the report in your terminal or save it to a new `.txt` file.
 
 I'm building TextStat to learn Rust. The project is under development.
 
@@ -12,7 +12,7 @@ With Rust and Cargo installed, run this command from the folder containing `Carg
 cargo run -- -t
 ```
 
-Type `zoo Rust cat dog ZOO ant bee fox RUST owl` and press Enter. After the input and the cleaned word list, you’ll see these statistics.
+Type `zoo Rust cat dog ZOO ant bee fox RUST owl` and press Enter. After the input and the cleaned word list, you'll see these statistics.
 
 ```text
 [Statistics]
@@ -29,41 +29,44 @@ Type `zoo Rust cat dog ZOO ant bee fox RUST owl` and press Enter. After the inpu
  5. cat            : 1
 ```
 
-TextStat ranks words by frequency, highest first. Ties are sorted lexicographically by lowercase spelling, so `rust` comes before `zoo` even though `zoo` appears first in the input. If there are fewer than five distinct words, the report lists them all.
-
 ## Usage
 
-| Command | What it does |
-| --- | --- |
-| `cargo run -- -t` | Read one line from standard input. |
-| `cargo run -- -f book.txt` | Analyze a file and print the report. |
-| `cargo run -- -f book.txt report.txt` | Save the report to a new file. |
-| `cargo run -- -h` | Show help and examples. |
+Run the commands below from the project root. If you've installed TextStat, replace `cargo run --` with `textstat`.
 
-The long forms are `--text`, `--file`, and `--help`. Use lowercase `.txt` extensions for both files. Choose a new output filename each time. Put paths with spaces in quotes.
+| Input | Print the report | Save the report |
+| --- | --- | --- |
+| One line from standard input | `cargo run -- -t` | `cargo run -- -t report.txt` |
+| A UTF-8 file | `cargo run -- -f example.txt` | `cargo run -- -f example.txt report.txt` |
+
+With `-t`, the optional filename is the **output** path. Run the command, type your text, and press Enter. With `-f`, the first path is the **input** and the optional second path is the **output**.
+
+Use lowercase `.txt` extensions and choose a new filename for each report. TextStat refuses to overwrite an existing report. Quote paths that contain spaces.
 
 ```sh
-cargo run -- --file "my notes.txt" "my report.txt"
+cargo run -- --text "line report.txt"
+cargo run -- --file "my notes.txt" "file report.txt"
 ```
+
+Use `cargo run -- --help` or `cargo run -- -h` to see all options.
 
 ## How counting works
 
-- TextStat splits words at whitespace, strips common punctuation from both ends, and skips empty results.
-- It groups words by their lowercase spelling and treats `’`, `ʼ`, and `'` as the same apostrophe.
-- The character count includes punctuation and excludes whitespace. It counts Unicode scalar values, so a Cyrillic letter counts as one character.
-- If several words share the maximum length, the first one wins.
+- TextStat splits the input on whitespace, strips common punctuation from both ends of each word, and skips empty results.
+- It counts words case-insensitively and treats `’`, `ʼ`, and `'` as the same apostrophe.
+- The character count includes punctuation and excludes whitespace. TextStat counts Unicode scalar values, so each Cyrillic letter counts as one character.
+- If several words share the maximum length, the report shows the first one.
+- The ranking shows up to five distinct words, most frequent first. Ties use lexicographic order after lowercasing. In the example, `rust` ranks above `zoo` even though `zoo` appears first.
 
 ## Optional installation
 
-To run `textstat` from any directory, install it from the project root and make sure Cargo's binary directory is on your `PATH`.
+To run TextStat from any directory, install it from the project root and make sure Cargo's binary directory is on your `PATH`.
 
 ```sh
 cargo install --path .
 textstat --help
-textstat -f book.txt report.txt
 ```
 
-To update the installed command after changing the code, run this from the project root.
+After editing the source code, you can rebuild and reinstall the command from the project root.
 
 ```sh
 cargo install --path . --force
