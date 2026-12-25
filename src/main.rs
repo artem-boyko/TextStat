@@ -1,6 +1,7 @@
 use std::{
     collections::HashMap,
     env,
+    fmt::{Display, Formatter, Result},
     fs::File,
     io::{self, ErrorKind, Read, Write},
 };
@@ -24,32 +25,45 @@ struct Report {
     char_count: usize,
     unique_words: usize,
     longest_word: String,
-    frequency: HashMap<String, usize>,
+    frequency: Vec<(u64, String)>,
 }
 
-impl Report {
-    fn show_v1(&self) -> String {
-        let mut text = String::new();
+impl Display for Report {
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result {
+        writeln!(
+            f,
+            "{} Input {} \n\n{}",
+            "=".repeat(15),
+            "=".repeat(15),
+            self.input
+        )?;
+        writeln!(
+            f,
+            "\n{} TextStat Report {}\n",
+            "=".repeat(10),
+            "=".repeat(10)
+        )?;
+        writeln!(f, "Words: {:?}\n", self.words)?;
 
-        text.push_str(&format!("{} Input {} \n\n{}\n", "=".repeat(15), "=".repeat(15), self.input));
-        text.push_str(&format!("\n{} TextStat Report {}\n\n", "=".repeat(10), "=".repeat(10)));
-        text.push_str(&format!("Words: {:?}\n\n", self.words));
+        writeln!(f, "[Statistics]")?;
+        writeln!(f, " Total words\t: {}", self.word_count)?;
+        writeln!(f, " Unique words\t: {}", self.unique_words)?;
+        writeln!(
+            f,
+            " Characters\t: {} (excluding whitespace)",
+            self.char_count
+        )?;
+        writeln!(f, " Longest word\t: {}", self.longest_word)?;
 
-        text.push_str("[Statistics]\n");
-        text.push_str(&format!(" Total words\t: {}\n", self.word_count));
-        text.push_str(&format!(" Unique words\t: {}\n", self.unique_words));
-        text.push_str(&format!(" Characters\t: {} (excluding whitespace)\n", self.char_count));
-        text.push_str(&format!(" Longest word\t: {}\n", self.longest_word));
+        writeln!(f, "\n[Top {} Words]", self.frequency.len().min(5))?;
 
-        text.push_str("\n[Word Frequency]\n");
-
-        for (w, c) in &self.frequency {
-            text.push_str(&format!(" {w:<15}: {c}\n"));
+        for (index, data) in self.frequency.iter().take(5).enumerate() {
+            writeln!(f, " {}. {:<15}: {}", index + 1, data.1, data.0)?;
         }
 
-        text.push_str(&format!("\n{}\n", "=".repeat(37)));
+        writeln!(f, "\n{}", "=".repeat(37))?;
 
-        text
+        Ok(())
     }
 }
 
@@ -60,7 +74,8 @@ fn main() {
         let flag = &cmd[1];
 
         if flag == "-h" || flag == "--help" {
-            println!(r#"
+            println!(
+                r#"
                 {LOGO}
 Usage:
     textstat (-t | --text)
@@ -82,42 +97,45 @@ Examples:
     textstat -f book.txt
     textstat -f book.txt report.txt
     textstat --file "my notes.txt" "my report.txt"   
-            "#)
+            "#
+            )
         } else if flag == "-t" || flag == "--text" {
             let mut input = String::new();
 
             io::stdin().read_line(&mut input).expect("Error");
             let report = text_analyze(input.trim().replace(['’', 'ʼ'], "'"));
-            println!("\n{}", report.show_v1());
-        } else if flag == "-f" || flag == "--file"{
+            println!("\n{}", report);
+        } else if flag == "-f" || flag == "--file" {
+            if cmd.len() < 3 {
+                eprintln!("Wrong arguments");
+                std::process::exit(1);
+            }
+
             if !cmd[2].ends_with(".txt") {
                 eprintln!("The file must have the extension .txt");
                 std::process::exit(1);
             }
 
-            if cmd.len() < 3 {
-                eprintln!("Wrong arguments");
-                std::process::exit(1);
-            }
-    
             let report = file_analyze(&cmd[2]);
 
             if cmd.len() == 4 && cmd[3].ends_with(".txt") {
                 save_report(report, &cmd[3]);
             } else {
-                println!("{}", report.show_v1());
+                println!("{}", report);
             }
         } else {
             println!("I can't find a flag like that. Bye-bye");
         }
     } else {
-        println!("Usage:
+        println!(
+            "Usage:
     textstat (-t | --text)
     textstat (-f | --file) <input.txt> [<output.txt>]
     textstat (-h | --help)
 
 Try 'textstat --help' for more information.
-        ");
+        "
+        );
     }
 }
 
@@ -135,17 +153,25 @@ fn text_analyze(input: String) -> Report {
     }
 
     let mut longest: &str = "";
-    let mut map = HashMap::new();
+    let mut map = HashMap::<String, u64>::new();
+
     for el in &clean_words {
         if el.chars().count() > longest.chars().count() {
             longest = el;
         }
+
         let count = map.entry(el.to_lowercase()).or_insert(0);
         *count += 1;
     }
 
     let word_count = clean_words.len();
     let longest_word = longest.to_owned();
+    let unique_words = map.len();
+
+    let mut frequency: Vec<(u64, String)> =
+        map.into_iter().map(|(word, count)| (count, word)).collect();
+
+    frequency.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
 
     Report {
         input,
@@ -153,8 +179,8 @@ fn text_analyze(input: String) -> Report {
         word_count,
         char_count,
         longest_word,
-        unique_words: map.len(),
-        frequency: map,
+        unique_words,
+        frequency,
     }
 }
 
@@ -164,22 +190,24 @@ fn file_analyze(path: &String) -> Report {
         Err(e) => {
             match e.kind() {
                 ErrorKind::NotFound => {
-                    eprintln!("File not found. Please check the file path or verify that the file exists");
-                },
-                _ => eprintln!("Error occurred: {e}")
+                    eprintln!(
+                        "File not found. Please check the file path or verify that the file exists"
+                    );
+                }
+                _ => eprintln!("Error occurred: {e}"),
             }
             std::process::exit(1);
         }
     };
 
     let mut fdata = String::new();
-    
+
     match file.read_to_string(&mut fdata) {
         Ok(_) => text_analyze(fdata.trim().replace(['’', 'ʼ'], "'")),
         Err(e) => {
             eprintln!("Error occurred: {e}");
             std::process::exit(1);
-        }               
+        }
     }
 }
 
@@ -188,7 +216,7 @@ fn save_report(report: Report, path: &String) {
         Ok(_) => {
             eprintln!("A file with this name already exists");
             std::process::exit(1);
-        },
+        }
         Err(e) => match e.kind() {
             ErrorKind::NotFound => {
                 let mut file = match File::create(path) {
@@ -198,13 +226,13 @@ fn save_report(report: Report, path: &String) {
                         std::process::exit(1);
                     }
                 };
-                
-                match file.write_all(report.show_v1().as_bytes()) {
-                    Ok(_) => println!("File successfully saved"),
-                    Err(e) => eprintln!("Error occurred: {e}")
+
+                match write!(file, "{report}") {
+                    Ok(()) => println!("File successfully saved"),
+                    Err(e) => eprintln!("Error occurred: {e}"),
                 }
-            }   
-            _ => eprintln!("Error occurred: {e}")
-        }
+            }
+            _ => eprintln!("Error occurred: {e}"),
+        },
     };
 }
