@@ -1,7 +1,7 @@
 use std::{
     collections::HashMap,
     env,
-    fmt::{Display, Formatter, Result},
+    fmt::{self, Display, Formatter},
     fs::File,
     io::{self, ErrorKind, Read, Write},
 };
@@ -18,6 +18,130 @@ $$$$$$$$/______   __    __  _$$ |_         /$$$$$$  |_$$ |_     ______   _$$ |_
    $$/  $$$$$$$/ $$/   $$/    $$$$/         $$$$$$/    $$$$/   $$$$$$$/    $$$$/  
 ";
 
+const HELP: &str = r#"
+TextStat - Analyze text and count word frequencies.
+
+Usage:
+    textstat (-t | --text) [<output.txt>] [--top <N>]
+    textstat (-f | --file) <input.txt> [<output.txt>] [--top <N>]
+    textstat (-h | --help)
+
+Options:
+    -t, --text    Read one line from standard input.
+    -f, --file    Read a UTF-8 text file.
+    --top <N>     Show up to N words, most frequent first.
+                  N must be a positive integer. Default is 5.
+    -h, --help    Show this help message and exit.
+
+Output:
+    Omit <output.txt> to print the report in the terminal.
+    To save the report, specify a new .txt file.
+
+Examples:
+    textstat -t
+    textstat -t report.txt --top 3
+    textstat -f book.txt --top 10
+    textstat --file "my notes.txt" "my report.txt" --top 20"#;
+
+const DEFAULT: &str = r"Usage:
+    textstat (-t | --text) [<output.txt>] [--top <N>]
+    textstat (-f | --file) <input.txt> [<output.txt>] [--top <N>]
+    textstat (-h | --help)
+
+Try 'textstat --help' for more information.";
+
+enum Mode {
+    Default,
+    Text,
+    File,
+    Help,
+}
+
+struct Config {
+    mode: Mode,
+    input_file: Option<String>,
+    output_file: Option<String>,
+    top: usize,
+}
+
+impl Config {
+    fn parse(args: &mut Vec<String>) -> Result<Config, String> {
+        let mut cfg = Config {
+            mode: Mode::Default,
+            input_file: None,
+            output_file: None,
+            top: 5,
+        };
+
+        let wrong_arg = "Error wrong argument".to_string();
+        let wrong_ext = "The file must have the extension .txt".to_string();
+
+        if let Some(i) = args.iter().position(|x| x == "--top") {
+            match args.get(i + 1) {
+                Some(top) => match top.parse::<usize>() {
+                    Ok(n) => {
+                        if n > 0 {
+                            cfg.top = n;
+                            args.remove(i);
+                            args.remove(i);
+                        } else {
+                            return Err(wrong_arg);
+                        }
+                    }
+                    Err(_) => return Err(wrong_arg),
+                },
+                None => return Err(wrong_arg),
+            }
+        };
+
+        match args.len() {
+            1 => {}
+            2 => {
+                if args[1] == "-t" || args[1] == "--text" {
+                    cfg.mode = Mode::Text;
+                } else if args[1] == "-h" || args[1] == "--help" {
+                    cfg.mode = Mode::Help;
+                } else {
+                    return Err(wrong_arg);
+                }
+            }
+            3 => {
+                if args[2].ends_with(".txt") {
+                    if args[1] == "-t" || args[1] == "--text" {
+                        cfg.mode = Mode::Text;
+                        cfg.output_file = Some(args[2].to_string());
+                    } else if args[1] == "-f" || args[1] == "--file" {
+                        cfg.mode = Mode::File;
+                        cfg.input_file = Some(args[2].to_string());
+                    } else {
+                        return Err(wrong_arg);
+                    }
+                } else {
+                    return Err(wrong_ext);
+                }
+            }
+            4 => {
+                if args[2].ends_with(".txt") && args[3].ends_with(".txt") {
+                    if args[1] == "-f" || args[1] == "--file" {
+                        cfg.mode = Mode::File;
+                        cfg.input_file = Some(args[2].to_string());
+                        cfg.output_file = Some(args[3].to_string());
+                    } else {
+                        return Err(wrong_arg);
+                    }
+                } else {
+                    return Err(wrong_ext);
+                }
+            }
+            _ => {
+                return Err(wrong_arg);
+            }
+        };
+
+        Ok(cfg)
+    }
+}
+
 struct Report {
     input: String,
     words: Vec<String>,
@@ -26,10 +150,11 @@ struct Report {
     unique_words: usize,
     longest_word: String,
     frequency: Vec<(u64, String)>,
+    top: usize,
 }
 
 impl Display for Report {
-    fn fmt(&self, f: &mut Formatter<'_>) -> Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         writeln!(
             f,
             "{} Input {} \n\n{}",
@@ -55,9 +180,9 @@ impl Display for Report {
         )?;
         writeln!(f, " Longest word\t: {}", self.longest_word)?;
 
-        writeln!(f, "\n[Top {} Words]", self.frequency.len().min(5))?;
+        writeln!(f, "\n[Top {} Words]", self.top.min(self.unique_words))?;
 
-        for (index, data) in self.frequency.iter().take(5).enumerate() {
+        for (index, data) in self.frequency.iter().take(self.top).enumerate() {
             writeln!(f, " {}. {:<15}: {}", index + 1, data.1, data.0)?;
         }
 
@@ -68,96 +193,50 @@ impl Display for Report {
 }
 
 fn main() {
-    let cmd: Vec<String> = env::args().collect();
+    let config = Config::parse(&mut env::args().collect::<Vec<String>>());
+    let mut input = String::new();
 
-    if cmd.len() > 1 {
-        let flag = &cmd[1];
+    match config {
+        Ok(cfg) => match cfg.mode {
+            Mode::Default => println!("{DEFAULT}"),
+            Mode::Text => match io::stdin().read_line(&mut input) {
+                Ok(_) => {
+                    let report = text_analyze(input, cfg.top);
 
-        if flag == "-h" || flag == "--help" {
-            println!(
-                r#"
-                {LOGO}
-Usage:
-    textstat (-t | --text) [<output.txt>]
-    textstat (-f | --file) <input.txt> [<output.txt>]
-    textstat (-h | --help)
-
-Options:
-    -t, --text    Analyze one line of text from standard input.
-    -f, --file    Analyze a UTF-8 text file.
-    -h, --help    Show this help message and exit.
-
-Files:
-    <input.txt>   Path to the file you want to analyze.
-    <output.txt>  Optional path for a new report. Existing files are never overwritten.
-                    Omit this path to print the report in the terminal.
-
-Examples:
-    textstat -t
-    textstat -t report.txt
-    textstat -f example.txt
-    textstat -f example.txt report.txt
-    textstat --file "my example.txt" "my report.txt"   
-            "#
-            )
-        } else if flag == "-t" || flag == "--text" {
-            let mut input = String::new();
-
-            io::stdin().read_line(&mut input).expect("Error");
-            let report = text_analyze(input.trim().replace(['’', 'ʼ'], "'"));
-
-            if cmd.len() == 3 {
-                if !cmd[2].ends_with(".txt") {
-                    eprintln!("The file must have the extension .txt");
+                    match cfg.output_file {
+                        Some(path) => save_report(report, &path),
+                        None => println!("{report}"),
+                    }
+                }
+                Err(e) => {
+                    eprintln!("Error ocured: {}", e);
                     std::process::exit(1);
                 }
-                save_report(report, &cmd[2]);
-            } else {
-                println!("\n{}", report);
-            }
-        } else if flag == "-f" || flag == "--file" {
-            if cmd.len() < 3 {
-                eprintln!("Wrong arguments");
-                std::process::exit(1);
-            }
+            },
+            Mode::File => {
+                let report = file_analyze(&cfg.input_file.unwrap(), cfg.top);
 
-            if !cmd[2].ends_with(".txt") {
-                eprintln!("The file must have the extension .txt");
-                std::process::exit(1);
-            }
-
-            let report = file_analyze(&cmd[2]);
-
-            if cmd.len() == 4 {
-                if !cmd[3].ends_with(".txt") {
-                    eprintln!("The file must have the extension .txt");
-                    std::process::exit(1);
+                match cfg.output_file {
+                    Some(path) => save_report(report, &path),
+                    None => println!("{report}"),
                 }
-                save_report(report, &cmd[3]);
-            } else {
-                println!("{}", report);
             }
-        } else {
-            println!("I can't find a flag like that. Bye-bye");
+            Mode::Help => {
+                println!("{LOGO}{HELP}");
+            }
+        },
+        Err(e) => {
+            eprintln!("{e}");
+            std::process::exit(1);
         }
-    } else {
-        println!(
-            "Usage:
-    textstat (-t | --text) [<output.txt>]
-    textstat (-f | --file) <input.txt> [<output.txt>]
-    textstat (-h | --help)
-
-Try 'textstat --help' for more information.
-        "
-        );
     }
 }
 
-fn text_analyze(input: String) -> Report {
+fn text_analyze(input: String, top: usize) -> Report {
     let mut clean_words: Vec<String> = Vec::new();
     let mut char_count = 0;
 
-    for w in input.split_whitespace() {
+    for w in input.trim().replace(['’', 'ʼ'], "'").split_whitespace() {
         char_count += w.chars().count();
         let clean = w.trim_matches(['!', ',', '.', '?', '|', '\\', '/', ':', ';', '"']);
 
@@ -195,10 +274,11 @@ fn text_analyze(input: String) -> Report {
         longest_word,
         unique_words,
         frequency,
+        top,
     }
 }
 
-fn file_analyze(path: &String) -> Report {
+fn file_analyze(path: &String, top: usize) -> Report {
     let mut file = match File::open(path) {
         Ok(f) => f,
         Err(e) => {
@@ -217,7 +297,7 @@ fn file_analyze(path: &String) -> Report {
     let mut fdata = String::new();
 
     match file.read_to_string(&mut fdata) {
-        Ok(_) => text_analyze(fdata.trim().replace(['’', 'ʼ'], "'")),
+        Ok(_) => text_analyze(fdata, top),
         Err(e) => {
             eprintln!("Error occurred: {e}");
             std::process::exit(1);
