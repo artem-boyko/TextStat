@@ -1,8 +1,12 @@
 # TextStat
 
-TextStat is a small Rust CLI that analyzes a single line of text or a UTF-8 file. Both modes can print the report in your terminal or save it to a new `.txt` file.
+TextStat is a small Rust CLI application that analyzes a single line of text or a UTF-8 file. It generates a report with text statistics, including total words, unique words, character count, the longest word, and a ranking of the most frequent words.
 
-I'm building TextStat to learn Rust. The project is under development.
+Both input modes can print the report in the terminal or save it to a new `.txt` file.
+
+TextStat supports customizable word rankings through the `--top` option, allowing you to choose how many of the most frequent words to display.
+
+I'm building TextStat to learn Rust and improve my programming skills. The project is under development.
 
 ## Quick start
 
@@ -47,7 +51,26 @@ cargo run -- --text "line report.txt"
 cargo run -- --file "my notes.txt" "file report.txt"
 ```
 
-Use `cargo run -- --help` or `cargo run -- -h` to see all options.
+Use `cargo run -- --help` or `cargo run -- -h` to see all available options.
+
+## Customizing the word ranking
+
+By default, TextStat displays the **top 5 most frequent words**. You can change the number of words using the `--top` option.
+
+```sh
+cargo run -- -t --top 10
+cargo run -- -f example.txt --top 3
+```
+
+The value following `--top` specifies the maximum number of distinct words displayed in the ranking.
+
+For example, `--top 3` displays up to three of the most frequent words.
+
+If the input contains fewer distinct words than the requested number, TextStat displays only the available words.
+
+Words are ranked by frequency in descending order. When multiple words have the same frequency, they are sorted lexicographically after lowercasing.
+
+The `--top` option works with both standard input and file input modes, as well as when saving reports to a file.
 
 ## How counting works
 
@@ -55,7 +78,8 @@ Use `cargo run -- --help` or `cargo run -- -h` to see all options.
 - It counts words case-insensitively and treats `’`, `ʼ`, and `'` as the same apostrophe.
 - The character count includes punctuation and excludes whitespace. TextStat counts Unicode scalar values, so each Cyrillic letter counts as one character.
 - If several words share the maximum length, the report shows the first one.
-- The ranking shows up to five distinct words, most frequent first. Ties use lexicographic order after lowercasing. In the example, `rust` ranks above `zoo` even though `zoo` appears first.
+- The word ranking displays up to the requested number of distinct words, most frequent first. By default, it displays five words.
+- Ties in the ranking are resolved lexicographically after lowercasing, ensuring consistent results regardless of their original order in the input.
 
 ## Optional installation
 
