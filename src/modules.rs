@@ -1,5 +1,7 @@
-pub mod analyze;
-pub mod enums;
-pub mod interface;
-pub mod save;
-pub mod structs;
+pub(crate) mod app;
+pub(crate) mod cli;
+mod analysis;
+mod errors;
+mod interface;
+mod report;
+mod save;

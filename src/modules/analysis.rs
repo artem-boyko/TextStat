@@ -1,11 +1,13 @@
-use super::structs::Report;
+use super::errors::InputError;
+use crate::modules::errors::InputError::SomeError;
+use crate::modules::report::Report;
 use std::{
     collections::HashMap,
     fs::File,
     io::{ErrorKind, Read},
 };
 
-pub fn text_analyze(input: String, top: usize) -> Report {
+pub(super) fn text_analyze(input: String, top: usize) -> Report {
     let mut clean_words: Vec<String> = Vec::new();
     let mut char_count = 0;
 
@@ -51,29 +53,19 @@ pub fn text_analyze(input: String, top: usize) -> Report {
     }
 }
 
-pub fn file_analyze(path: &String, top: usize) -> Report {
+pub(super) fn file_analyze(path: &str, top: usize) -> Result<Report, InputError> {
     let mut file = match File::open(path) {
         Ok(f) => f,
-        Err(e) => {
-            match e.kind() {
-                ErrorKind::NotFound => {
-                    eprintln!(
-                        "File not found. Please check the file path or verify that the file exists"
-                    );
-                }
-                _ => eprintln!("Error occurred: {e}"),
-            }
-            std::process::exit(1);
-        }
+        Err(e) => match e.kind() {
+            ErrorKind::NotFound => return Err(InputError::FileNotFound),
+            _ => return Err(SomeError(e.to_string())),
+        },
     };
 
     let mut fdata = String::new();
 
     match file.read_to_string(&mut fdata) {
-        Ok(_) => text_analyze(fdata, top),
-        Err(e) => {
-            eprintln!("Error occurred: {e}");
-            std::process::exit(1);
-        }
+        Ok(_) => Ok(text_analyze(fdata, top)),
+        Err(e) => Err(SomeError(e.to_string())),
     }
 }

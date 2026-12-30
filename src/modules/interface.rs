@@ -1,4 +1,4 @@
-pub const LOGO: &str = r"
+pub(super) const LOGO: &str = r"
  ________                     __             ______    __                  __     
 /        |                   /  |           /      \  /  |                /  |    
 $$$$$$$$/______   __    __  _$$ |_         /$$$$$$  |_$$ |_     ______   _$$ |_   
@@ -10,7 +10,7 @@ $$$$$$$$/______   __    __  _$$ |_         /$$$$$$  |_$$ |_     ______   _$$ |_
    $$/  $$$$$$$/ $$/   $$/    $$$$/         $$$$$$/    $$$$/   $$$$$$$/    $$$$/  
 ";
 
-pub const HELP: &str = r#"
+pub(super) const HELP: &str = r#"
 TextStat - Analyze text and count word frequencies.
 
 Usage:

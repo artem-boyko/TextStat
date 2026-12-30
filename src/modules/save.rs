@@ -1,31 +1,17 @@
-use super::structs::Report;
+use super::errors::InputError;
+use crate::modules::report::Report;
 use std::{
     fs::File,
     io::{ErrorKind, Write},
 };
 
-pub fn save_report(report: Report, path: &String) {
-    match File::open(path) {
-        Ok(_) => {
-            eprintln!("A file with this name already exists");
-            std::process::exit(1);
-        }
-        Err(e) => match e.kind() {
-            ErrorKind::NotFound => {
-                let mut file = match File::create(path) {
-                    Ok(f) => f,
-                    Err(e) => {
-                        eprintln!("Error occurred: {e}");
-                        std::process::exit(1);
-                    }
-                };
+pub(super) fn save_report(report: &Report, path: &str) -> Result<(), InputError> {
+    let mut file = File::create_new(path).map_err(|e| match e.kind() {
+        ErrorKind::AlreadyExists => InputError::AlreadyExistingFile,
+        _ => InputError::SomeError(e.to_string()),
+    })?;
 
-                match write!(file, "{report}") {
-                    Ok(()) => println!("File successfully saved"),
-                    Err(e) => eprintln!("Error occurred: {e}"),
-                }
-            }
-            _ => eprintln!("Error occurred: {e}"),
-        },
-    };
+    write!(file, "{report}").map_err(|e| InputError::SomeError(e.to_string()))?;
+
+    Ok(())
 }
