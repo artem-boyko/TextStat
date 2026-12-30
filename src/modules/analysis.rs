@@ -1,11 +1,6 @@
 use super::errors::InputError;
-use crate::modules::errors::InputError::SomeError;
 use crate::modules::report::Report;
-use std::{
-    collections::HashMap,
-    fs::File,
-    io::{ErrorKind, Read},
-};
+use std::{collections::HashMap, fs::read_to_string, io::ErrorKind};
 
 pub(super) fn text_analyze(input: String, top: usize) -> Report {
     let mut clean_words: Vec<String> = Vec::new();
@@ -54,18 +49,10 @@ pub(super) fn text_analyze(input: String, top: usize) -> Report {
 }
 
 pub(super) fn file_analyze(path: &str, top: usize) -> Result<Report, InputError> {
-    let mut file = match File::open(path) {
-        Ok(f) => f,
-        Err(e) => match e.kind() {
-            ErrorKind::NotFound => return Err(InputError::FileNotFound),
-            _ => return Err(SomeError(e.to_string())),
-        },
-    };
+    let fdata = read_to_string(path).map_err(|e| match e.kind() {
+        ErrorKind::NotFound => InputError::FileNotFound,
+        _ => e.into(),
+    })?;
 
-    let mut fdata = String::new();
-
-    match file.read_to_string(&mut fdata) {
-        Ok(_) => Ok(text_analyze(fdata, top)),
-        Err(e) => Err(SomeError(e.to_string())),
-    }
+    Ok(text_analyze(fdata, top))
 }

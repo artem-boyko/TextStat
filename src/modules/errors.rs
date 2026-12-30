@@ -15,5 +15,5 @@ pub(crate) enum InputError {
     InvalidParameters,
 
     #[error("Error occurred: {0}")]
-    SomeError(String),
+    IoError(#[from] std::io::Error),
 }
