@@ -35,7 +35,7 @@ Examples:
     textstat -f book.txt --top 10
     textstat --file "my notes.txt" "my report.txt" --top 20"#;
 
-pub const DEFAULT: &str = r"Usage:
+pub(super) const DEFAULT: &str = r"Usage:
     textstat (-t | --text) [<output.txt>] [--top <N>]
     textstat (-f | --file) <input.txt> [<output.txt>] [--top <N>]
     textstat (-h | --help)
